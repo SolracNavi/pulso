@@ -2,6 +2,8 @@
 
 **Tocá tu instrumento. Dejá que la inteligencia artificial te acompañe.**
 
+[![CI](https://github.com/SolracNavi/pulso/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SolracNavi/pulso/actions/workflows/ci.yml)
+
 [Read this in English](README.md)
 
 Pulso es una aplicación de código abierto para Linux que genera acompañamientos

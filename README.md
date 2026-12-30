@@ -2,6 +2,8 @@
 
 **Play your instrument. Let AI play along.**
 
+[![CI](https://github.com/SolracNavi/pulso/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SolracNavi/pulso/actions/workflows/ci.yml)
+
 [Leer en español](README.es.md)
 
 Pulso is an open-source musical accompaniment application for Linux. Record your
