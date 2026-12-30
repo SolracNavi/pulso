@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulso — acompañamiento musical con IA</title>
+<style>
+:root{
+  --bg:#0e0f13; --panel:#16181f; --panel2:#1d2029; --line:#2a2e3a;
+  --fg:#e8eaf0; --muted:#8b91a3; --accent:#ff2d78; --accent2:#22d3ee;
+  --ok:#34d399; --warn:#fbbf24; --err:#f87171;
+  font-size:16px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; line-height:1.45;}
+header{padding:14px 16px;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:12px;position:sticky;top:0;background:rgba(14,15,19,.92);backdrop-filter:blur(8px);z-index:5}
+header h1{font-size:1.05rem;margin:0;font-weight:600;letter-spacing:.2px}
+header .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+header .dot.loaded{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+header .dot.loading{background:var(--warn);animation:pulse 1s infinite}
+header .dot.error{background:var(--err)}
+@keyframes pulse{50%{opacity:.4}}
+main{max-width:860px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.tabbtn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;color:var(--muted);cursor:pointer;font-size:.9rem}
+.tagline{color:var(--muted);font-weight:400;font-size:.6em}
+@media(max-width:700px){.tagline{display:none}}
+.tabbtn.active{background:var(--accent);color:#0a0a0a;border-color:var(--accent);font-weight:600}
+.modebtn{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 20px;color:var(--muted);cursor:pointer;font-size:1.05rem;font-weight:600}
+.modebtn.active{background:var(--accent);color:#0a0a0a;border-color:var(--accent)}
+button.primary,.danger{padding:12px 18px;font-size:1rem;font-weight:600;border-radius:10px;cursor:pointer}
+button.primary{background:var(--accent);color:#0a0a0a;border:none}
+button.danger{background:transparent;color:var(--err);border:1px solid var(--err)}
+.panel[data-section]{display:none}
+.panel[data-section].show{display:block}
+.panel h2{margin:0 0 12px;font-size:.82rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:6px;flex:1;min-width:130px}
+label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+input[type=text],select{background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+  padding:9px 10px;border-radius:8px;font-size:.95rem;width:100%}
+input[type=range]{width:100%;accent-color:var(--accent)}
+button{background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+  padding:9px 14px;border-radius:8px;font-size:.9rem;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{filter:brightness(1.1)}
+button.danger{border-color:var(--err);color:var(--err)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.preset-grid button{font-size:.85rem;padding:8px 6px;text-align:center}
+.metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.metric{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.metric .k{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.metric .v{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
+.meter{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.meter>div{height:100%;background:var(--accent2);width:0;transition:width .3s}
+.badge{font-size:.75rem;padding:3px 8px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.badge.active{color:var(--ok);border-color:var(--ok)}
+.statusline{font-size:.8rem;color:var(--muted)}
+a.dl{color:var(--accent2);text-decoration:none}
+.hidden{display:none}
+.auth-overlay{position:fixed;inset:0;background:rgba(10,11,15,.97);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.auth-overlay.hidden{display:none}
+.auth-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;max-width:400px;width:100%}
+.auth-box h2{margin:0 0 6px;font-size:1.15rem}
+.auth-box code{color:var(--accent2);word-break:break-all}
+.auth-remember{display:flex;align-items:center;gap:8px;margin:2px 0 12px;font-size:.9rem;color:var(--fg);text-transform:none;letter-spacing:0;cursor:pointer}
+.auth-remember input{width:18px;height:18px;accent-color:var(--accent)}
+/* Experiencia de acceso móvil: fuente >=16px y objetivos táctiles ~44px. */
+#authInput{font-size:16px;min-height:44px;padding:10px 12px;border-radius:10px}
+#authSubmit{min-height:44px;min-width:96px;font-size:1rem}
+#btnLogout{min-height:36px;padding:8px 14px;font-size:.9rem}
+@media(max-width:520px){main{padding:10px} .preset-grid{grid-template-columns:repeat(2,1fr)}}
+/* Comienzo y tempo */
+.tempo-radio{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.92rem;color:var(--fg);
+  text-transform:none;letter-spacing:0;padding:9px 12px;border:1px solid var(--line);
+  border-radius:10px;background:var(--panel2);min-height:44px}
+.tempo-radio input{width:18px;height:18px;accent-color:var(--accent)}
+.tempo-radio.on{color:var(--accent2);border-color:var(--accent2)}
+.tap-btn{min-width:96px;min-height:96px;border-radius:50%;font-size:1.05rem;font-weight:700;
+  border:2px solid var(--accent);background:var(--panel2);color:var(--fg);cursor:pointer;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.tap-btn:active{background:var(--accent);color:#0a0a0a}
+.tap-btn:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>Pulso <span class="tagline">— acompañamiento musical con IA · motor Magenta RealTime 3</span></h1>
+  <span class="badge" id="modelBadge">modelo: unloaded</span>
+  <span style="flex:1"></span>
+  <span class="statusline" id="conn">conectando…</span>
+  <button id="btnLogout" class="hidden" style="background:transparent;border:1px solid var(--line);color:var(--muted);font-size:.8rem;padding:4px 10px;border-radius:8px;cursor:pointer">Salir</button>
+</header>
+
+<main>
+  <nav id="modes" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button class="modebtn active" data-mode="estudio">🎹 Estudio</button>
+    <button class="modebtn" data-mode="vivo">🎸 Sesión en vivo</button>
+    <button class="modebtn" data-mode="demo">🎧 Demo</button>
+  </nav>
+  <nav id="tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+    <button class="tabbtn active" data-tab="estudio">Estudio</button>
+    <button class="tabbtn" data-tab="vivo">Sesión en vivo</button>
+    <button class="tabbtn" data-tab="proyectos">Proyectos</button>
+    <button class="tabbtn" data-tab="demos">Demostraciones</button>
+    <button class="tabbtn" data-tab="config">Configuración</button>
+    <button class="tabbtn hidden" data-tab="dispositivos" id="tabDevices">Dispositivos</button>
+  </nav>
+  <section class="panel" data-section="config">
+    <h2>Modelo</h2>
+    <div class="row">
+      <button id="btnLoad" class="primary">Cargar modelo (GPU)</button>
+      <button id="btnUnload" class="danger">Descargar</button>
+      <span class="badge" id="deviceBadge">—</span>
+    </div>
+    <div class="statusline" id="runtimeInfo" style="margin-top:8px;white-space:pre-line;font-size:.8rem"></div>
+  </section>
+
+  <section class="panel" data-section="dispositivos">
+    <h2>Dispositivos vinculados</h2>
+    <div class="row">
+      <button id="btnPair" class="primary">Generar vinculación</button>
+      <button id="btnRevokeAll" class="danger">Revocar todos</button>
+    </div>
+    <div class="statusline" id="pairStatus" style="margin-top:8px;min-height:1.3em"></div>
+    <div id="pairLink" style="display:none;flex-direction:column;gap:8px;margin-top:8px">
+      <code id="pairUrl" style="word-break:break-all;color:var(--accent2);background:var(--panel2);padding:8px;border-radius:8px;display:block"></code>
+      <div class="row">
+        <button id="btnCopyPair">Copiar enlace</button>
+      </div>
+      <div class="statusline" id="pairHint" style="font-size:.8rem"></div>
+    </div>
+    <div id="devices" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
+  </section>
+
+  <section class="panel" data-section="estudio">
+    <h2>Sesión musical</h2>
+    <div class="row">
+      <div class="col"><label>Prompt de estilo</label>
+        <input type="text" id="style" value="bass" placeholder="p. ej. flute, jazz piano trio"></div>
+      <div class="col"><label>Rol</label>
+        <select id="role">
+          <option value="bass">bass</option><option value="drums">drums</option>
+          <option value="other">other</option><option value="bass+drums">bass+drums</option>
+          <option value="bass+other">bass+other</option><option value="drums+other">drums+other</option>
+          <option value="bass+drums+other">bass+drums+other</option>
+        </select></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="btnStart" class="primary">Iniciar</button>
+      <button id="btnStop">Detener</button>
+      <button id="btnReset">Reiniciar contexto</button>
+    </div>
+    <h2 style="margin-top:14px">Presets</h2>
+    <div class="preset-grid" id="presets"></div>
+    <h2 style="margin-top:14px">Perfiles de interpretación</h2>
+    <div class="preset-grid" id="profiles"></div>
+  </section>
+
+  <section class="panel" data-section="estudio">
+    <h2>Generación</h2>
+    <div class="row">
+      <button id="btnSimple" class="primary" style="font-size:.8rem;padding:5px 10px">Modo simple</button>
+      <span class="statusline" style="font-size:.8rem">simplificado · el avanzado muestra los parámetros reales</span>
+    </div>
+    <div id="simpleControls" style="display:none;flex-direction:column;gap:6px;margin-top:8px"></div>
+    <div id="advancedControls">
+    <div class="row">
+      <div class="col"><label>Temperatura: <span id="tempVal">1.0</span></label>
+        <input type="range" id="temp" min="0.1" max="2" step="0.05" value="1.0"></div>
+      <div class="col"><label>Top-K: <span id="topkVal">30</span></label>
+        <input type="range" id="topk" min="1" max="100" step="1" value="30"></div>
+    </div>
+    <div class="row">
+      <div class="col"><label>CFG estilo: <span id="cfgMVal">1.4</span></label>
+        <input type="range" id="cfgM" min="-1" max="4" step="0.1" value="1.4"></div>
+      <div class="col"><label>CFG audio: <span id="cfgAVal">0.6</span></label>
+        <input type="range" id="cfgA" min="0" max="2" step="0.1" value="0.6"></div>
+      <div class="col"><label>CFG rol: <span id="cfgRVal">3.6</span></label>
+        <input type="range" id="cfgR" min="-1" max="4" step="0.1" value="3.6"></div>
+    </div>
+    </div>
+  </section>
+
+  <section class="panel" data-section="estudio">
+    <h2>Comienzo y tempo</h2>
+    <div class="row" id="tempoMode" role="radiogroup" aria-label="Modo de tempo">
+      <label class="tempo-radio on"><input type="radio" name="tempoMode" value="auto" checked> Automático</label>
+      <label class="tempo-radio"><input type="radio" name="tempoMode" value="manual"> Manual</label>
+      <label class="tempo-radio"><input type="radio" name="tempoMode" value="libre"> Libre</label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="col" id="bpmDetectedBox">
+        <label>Tempo detectado</label>
+        <div class="metric"><div class="k">BPM</div><div class="v" id="bpmDetected">—</div></div>
+      </div>
+      <div class="col" id="bpmManualBox" style="display:none">
+        <label>BPM</label>
+        <input type="number" id="bpmManual" inputmode="decimal" min="30" max="300" step="0.1" placeholder="p. ej. 120">
+      </div>
+      <div class="col" style="min-width:150px">
+        <label>Marcar pulso (Tap Tempo)</label>
+        <div class="row" style="flex-wrap:nowrap;align-items:center">
+          <button id="btnTap" class="tap-btn" type="button" aria-label="Marcar pulso">TAP</button>
+          <button id="btnTapReset" type="button" aria-label="Reiniciar Tap Tempo" style="white-space:nowrap">Reiniciar</button>
+        </div>
+        <div class="statusline" id="tapBpm" style="font-variant-numeric:tabular-nums">—</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="col">
+        <label>Pre-roll (preparación)</label>
+        <select id="preRoll">
+          <option value="auto" selected>Automático</option>
+          <option value="0">Desactivado</option>
+          <option value="4">4 pulsos</option>
+          <option value="8">8 pulsos</option>
+          <option value="16">16 pulsos</option>
+        </select>
+      </div>
+      <div class="col">
+        <label>Duración efectiva de preparación</label>
+        <div class="metric"><div class="k">Preparación</div><div class="v" id="preRollSec">desactivado</div></div>
+      </div>
+    </div>
+    <div class="statusline" id="tempoWarning" style="color:var(--warn);margin-top:8px;min-height:1.2em"></div>
+  </section>
+
+  <section class="panel" data-section="estudio">
+    <h2>Prueba offline (WAV → acompañamiento)</h2>
+    <div class="row">
+      <input type="file" id="wavFile" accept="audio/wav,.wav">
+      <button id="btnGenerate">Generar</button>
+      <button id="btnAnalyze">Analizar</button>
+      <button id="btnVersions">3 versiones</button>
+    </div>
+    <div class="statusline" id="genStatus" style="margin-top:8px"></div>
+    <div id="versions" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
+    <div class="metrics" id="analysis" style="margin-top:8px"></div>
+  </section>
+
+  <section class="panel" data-section="estudio">
+    <h2>Modo demo (instrumento virtual)</h2>
+    <div class="row">
+      <input type="file" id="demoFile" accept="audio/wav,.wav">
+      <button id="btnDemo" class="primary">Iniciar demo</button>
+      <button id="btnDemoStop">Detener</button>
+    </div>
+    <div class="statusline" id="demoStatus" style="margin-top:8px"></div>
+    <div id="demoPlayer" style="margin-top:8px"></div>
+  </section>
+
+  <section class="panel" data-section="estudio">
+    <h2>Reproductor multipista</h2>
+    <div class="row">
+      <select id="playerDemo" style="flex:1"></select>
+      <select id="playerVersion" style="flex:1">
+        <option value="demos">Original</option>
+        <option value="demos_corregidas">Corregida (pre-roll)</option>
+      </select>
+      <button id="btnPlayPause" class="primary">▶ Play</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="statusline" id="playerTime">0:00 / 0:00</span>
+      <input type="range" id="playerSeek" min="0" max="100" value="0" style="flex:1">
+    </div>
+    <div id="playerTracks" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
+  </section>
+
+  <section class="panel" data-section="demos">
+    <h2>Demostraciones</h2>
+    <div class="statusline" id="demosStatus">cargando…</div>
+    <div id="demos" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <section class="panel" data-section="proyectos">
+    <h2>Proyectos</h2>
+    <div class="row">
+      <input type="text" id="projName" placeholder="Nombre del proyecto" style="flex:1">
+      <button id="btnProjCreate" class="primary">Crear</button>
+    </div>
+    <div id="projects" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
+  </section>
+
+  <section class="panel" data-section="vivo">
+    <h2>Monitoreo</h2>
+    <div class="metrics">
+      <div class="metric"><div class="k">RTF</div><div class="v" id="mRtf">—</div></div>
+      <div class="metric"><div class="k">ms/trama</div><div class="v" id="mMs">—</div></div>
+      <div class="metric"><div class="k">GPU util</div><div class="v" id="mGpu">—</div></div>
+      <div class="metric"><div class="k">VRAM</div><div class="v" id="mVram">—</div></div>
+      <div class="metric"><div class="k">Precisión</div><div class="v" id="mPrec">—</div></div>
+      <div class="metric"><div class="k">Presupuesto VRAM</div><div class="v" id="mBudget">—</div></div>
+      <div class="metric"><div class="k">Sesión</div><div class="v" id="mSes">—</div></div>
+      <div class="metric"><div class="k">Pérdida tramas</div><div class="v" id="mLoss">—</div></div>
+      <div class="metric"><div class="k">Latencia total</div><div class="v" id="mLat">—</div></div>
+      <div class="metric"><div class="k">Throttle</div><div class="v" id="mThr">—</div></div>
+    </div>
+    <div class="statusline" id="mRecom" style="margin-top:8px;white-space:pre-line"></div>
+  </section>
+</main>
+
+<div id="authOverlay" class="auth-overlay hidden">
+  <form id="authForm" class="auth-box" autocomplete="off">
+    <h2>Acceso</h2>
+    <p class="statusline" style="margin:0 0 10px">
+      Ingresá la credencial de administración del servidor. Podés verla en el
+      servidor con <code>cat ~/.local/state/magenta-linux/credentials/auth_token</code>.
+    </p>
+    <input type="password" id="authInput" autocomplete="current-password"
+           placeholder="Credencial de administración" autocapitalize="none"
+           autocorrect="off" spellcheck="false" style="margin-bottom:8px">
+    <div id="authError" class="statusline" style="color:var(--err);min-height:1.3em;margin-bottom:8px"></div>
+    <label class="auth-remember">
+      <input type="checkbox" id="authRemember">
+      <span>Recordar este dispositivo</span>
+    </label>
+    <div style="display:flex;justify-content:flex-end">
+      <button type="submit" class="primary" id="authSubmit">Entrar</button>
+    </div>
+    <button type="button" class="primary hidden" id="btnRetry" style="width:100%;margin-top:10px">Reintentar</button>
+  </form>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let status={};
+let authToken = sessionStorage.getItem('magenta_token') || '';
+let statusTimer = null;   // id del sondeo de estado (startApp idempotente)
+let sessionEpoch = 0;     // invalida respuestas de una sesión ya finalizada
+const objectUrls = new Set();
+const sectionUrls = {demos:[], player:[], projects:[], versions:[], gen:[]};
+let analysis = null;       // resultado de /api/analyze (tempo/tonalidad/...)
+let tapTimes = [];         // marcas de Tap Tempo (performance.now, ms)
+
+function setConn(ok){$('conn').textContent=ok?'en línea':'sin conexión';$('conn').style.color=ok?'var(--ok)':'var(--err)';}
+function authHeaders(extra={}){const h={...extra}; if(authToken) h['Authorization']='Bearer '+authToken; return h;}
+
+// ------------------------------------------------------------- autenticación
+function showAuth(message){
+  $('authError').textContent = message || '';
+  $('authOverlay').classList.remove('hidden');
+  $('btnLogout').classList.add('hidden');
+  $('btnRetry').classList.add('hidden');
+}
+// Interrupción temporal: conserva el dispositivo recordado y permite reintentar
+// sin retirar la autorización local.
+function showDisconnected(){
+  showAuth('Sin conexión con el servidor. Comprobá la red y reintentá.');
+  $('btnRetry').classList.remove('hidden');
+}
+function hideAuth(){
+  $('authOverlay').classList.add('hidden');
+  if(authToken) $('btnLogout').classList.remove('hidden');
+}
+function closeWs(){
+  if(ws){try{ws.onclose=null;ws.close();}catch(e){}ws=null;}
+  if(wsTimer){clearTimeout(wsTimer);wsTimer=null;}
+}
+function teardownSession(){
+  // Invalida cualquier respuesta de la sesión que termina (no reintroduce contenido).
+  sessionEpoch++;
+  authToken = '';
+  sessionStorage.removeItem('magenta_token');
+  if(statusTimer){clearInterval(statusTimer);statusTimer=null;}
+  closeWs();
+  releaseMedia();
+  status = {};
+  setConn(false);
+  // Vaciar listas y datos de sesión para no dejar contenido detrás de la pantalla.
+  ['demos','projects','versions','demoPlayer','playerTracks','presets','profiles',
+   'analysis','genStatus','demoStatus','simpleControls','demosStatus','devices',
+   'pairStatus','pairUrl','pairHint'].forEach(id=>{
+    const el=$(id); if(el) el.innerHTML='';
+  });
+  const pl=$('pairLink'); if(pl) pl.style.display='none';
+  playing = false; playerLoaded = false; playerLoading = false;
+  analysis = null; tapTimes = [];
+  resetTapUI();
+  const bp=$('btnPlayPause'); if(bp){bp.textContent='▶ Play';bp.disabled=false;}
+  const dv=$('playerDemo'); if(dv) dv.innerHTML='';
+}
+function authError(){
+  teardownSession();
+  showAuth('Credencial inválida o expirada. Volvé a ingresar.');
+  throw new Error('no autenticado');
+}
+// ---- dispositivo recordado -----------------------------------------
+function storedDevice(){
+  try{ return JSON.parse(localStorage.getItem('magenta_device')||'null'); }
+  catch(e){ return null; }
+}
+async function rememberDevice(){
+  try{
+    const r=await fetch('/api/session/remember',{
+      method:'POST', headers:authHeaders({'Content-Type':'application/json'}),
+      body: JSON.stringify({label:(navigator.userAgent||'dispositivo').slice(0,80)})
+    });
+    if(r.ok){
+      const d=await r.json();
+      localStorage.setItem('magenta_device', JSON.stringify({id:d.id, token:d.token}));
+    }
+  }catch(e){}
+}
+async function tryDeviceLogin(){
+  const d=storedDevice();
+  if(!d || !d.token) return 'none';
+  const res=await tryLogin(d.token);
+  if(res==='ok'){ hideAuth(); startApp(); refresh(); connectWs(); return 'ok'; }
+  if(res==='invalid'){
+    localStorage.removeItem('magenta_device');  // revocada o vencida (causa explícita)
+    return 'invalid';
+  }
+  // Servidor inaccesible temporalmente: conservar la vinculación y reintentar.
+  showDisconnected();
+  return 'unreachable';
+}
+async function logout(){
+  // Revocar el dispositivo recordado (si existe) antes de limpiar la sesión.
+  const d=storedDevice();
+  if(d && d.id){
+    try{
+      await fetch('/api/session/devices/'+encodeURIComponent(d.id),
+                  {method:'DELETE', headers:authHeaders()});
+    }catch(e){}
+  }
+  localStorage.removeItem('magenta_device');
+  teardownSession();
+  location.reload();
+}
+async function tryLogin(token){
+  // Devuelve 'ok' (autenticado), 'invalid' (401: revocada/vencida) o
+  // 'unreachable' (servidor inaccesible o error no de autenticación).
+  try{
+    const r=await fetch('/api/status',{headers:{'Authorization':'Bearer '+token}});
+    if(r.status===401) return 'invalid';
+    if(!r.ok) return 'unreachable';
+    authToken=token; sessionStorage.setItem('magenta_token',token);
+    return 'ok';
+  }catch(e){return 'unreachable';}
+}
+$('authForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const t=$('authInput').value.trim();
+  if(!t){$('authError').textContent='Ingresá la credencial.';return;}
+  const btn=$('authSubmit');
+  btn.disabled=true; btn.textContent='Entrando…';
+  try{
+    const res=await tryLogin(t);
+    if(res==='invalid'){$('authError').textContent='Credencial inválida. Verificá el token y volvé a intentar.';return;}
+    if(res==='unreachable'){showDisconnected();return;}
+    hideAuth(); $('authInput').value='';
+    if($('authRemember').checked) await rememberDevice();
+    startApp(); refresh(); connectWs();
+  }finally{
+    btn.disabled=false; btn.textContent='Entrar';
+  }
+});
+$('btnLogout').onclick=logout;
+$('btnRetry').onclick=()=>location.reload();
+
+async function authedFetch(path,opts={}){
+  const r=await fetch(path,{...opts,headers:authHeaders(opts.headers||{})});
+  if(r.status===401) authError();
+  return r;
+}
+async function authedJson(path,opts={}){
+  const r=await authedFetch(path,opts);
+  return r.json();
+}
+// Caché sencilla de URLs de medios en curso por ruta (promesas compartidas):
+// evita pedir dos veces el mismo archivo durante una operación o sesión.
+const mediaCache = new Map(); // ruta -> {promise, key}
+
+function releaseMedia(){
+  for(const u of objectUrls){try{URL.revokeObjectURL(u);}catch(e){}}
+  objectUrls.clear();
+  mediaCache.clear();
+  for(const k of Object.keys(sectionUrls)) sectionUrls[k]=[];
+}
+function clearSectionUrls(key){
+  for(const u of (sectionUrls[key]||[])){try{URL.revokeObjectURL(u);}catch(e){}objectUrls.delete(u);}
+  sectionUrls[key]=[];
+  // Descarta las entradas de caché de la sección sustituida (sus URLs caducan).
+  for(const [path, ent] of mediaCache){ if(ent.key===key) mediaCache.delete(path); }
+}
+async function mediaUrl(path,key){
+  const hit = mediaCache.get(path);
+  if(hit) return hit.promise;
+  const p = (async()=>{
+    const r=await authedFetch(path);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const blob=await r.blob();
+    const u=URL.createObjectURL(blob);
+    objectUrls.add(u);
+    (sectionUrls[key]=sectionUrls[key]||[]).push(u);
+    return u;
+  })();
+  mediaCache.set(path, {promise: p, key});
+  // Las promesas fallidas se descartan para permitir reintentos.
+  p.catch(()=>{ if(mediaCache.get(path) && mediaCache.get(path).promise === p) mediaCache.delete(path); });
+  return p;
+}
+
+// Descarga bajo demanda: fetch, <a download> temporal y revocación inmediata.
+async function downloadFile(path, filename, btn){
+  const orig = btn ? btn.textContent : '';
+  if(btn){ btn.disabled = true; btn.textContent = 'descargando…'; }
+  let err = false;
+  try{
+    const r=await authedFetch(path);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const blob=await r.blob();
+    const u=URL.createObjectURL(blob);
+    try{
+      const a=document.createElement('a');
+      a.href=u; a.download=filename;
+      document.body.appendChild(a); a.click(); a.remove();
+    } finally { URL.revokeObjectURL(u); }
+  }catch(e){
+    err = true;
+    if(btn) btn.textContent = 'error al descargar';
+  }finally{
+    if(btn){ btn.disabled = false; if(!err) btn.textContent = orig; }
+  }
+}
+
+// Reproductor de una pista con carga bajo demanda (botón "▶ cargar").
+function makeLazyPlayer(path, key, opts){
+  opts = opts || {};
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+  const btn = document.createElement('button');
+  btn.textContent = opts.label || '▶ cargar';
+  btn.style.cssText = 'font-size:.8rem;padding:5px 10px';
+  const status = document.createElement('span');
+  status.className = 'statusline';
+  status.style.cssText = 'font-size:.75rem';
+  const aud = document.createElement('audio');
+  aud.controls = true;
+  aud.preload = 'none';
+  aud.style.cssText = 'display:none;width:100%;min-width:220px;height:' + (opts.height || '32px');
+  let loading = false;
+  btn.onclick = async () => {
+    if(loading) return;
+    loading = true; btn.disabled = true; btn.textContent = 'cargando…';
+    try{
+      const u = await mediaUrl(path, key);
+      aud.src = u;
+      aud.style.display = 'block';
+      btn.style.display = 'none';
+      status.textContent = '';
+      await aud.play().catch(()=>{});
+    }catch(e){
+      status.textContent = 'no se pudo cargar';
+      loading = false; btn.disabled = false; btn.textContent = '▶ reintentar';
+    }
+  };
+  wrap.appendChild(btn); wrap.appendChild(status); wrap.appendChild(aud);
+  return wrap;
+}
+
+function render(st){
+  // Mostrar las funciones administrativas (Dispositivos) solo al administrador
+  // principal. Un dispositivo vinculado/recordado no debe verlas.
+  const isPrimary = !!st.is_primary_admin;
+  $('tabDevices').classList.toggle('hidden', !isPrimary);
+  if(!isPrimary && $('tabDevices').classList.contains('active')) showSection('estudio');
+  const d=$('dot');
+  d.className='dot '+(st.model==='loaded'?'loaded':st.loading?'loading':st.model==='error'?'error':'');
+  $('modelBadge').textContent='modelo: '+(st.model||'—');
+  $('deviceBadge').textContent=st.gpu&&st.gpu.vram_total_mb?('GPU '+st.gpu.vram_total_mb+' MiB'):'';
+  $('mRtf').textContent=st.metrics&&st.metrics.rtf!=null?st.metrics.rtf.toFixed(3):'—';
+  $('mMs').textContent=st.metrics&&st.metrics.ms_per_frame!=null?st.metrics.ms_per_frame.toFixed(1):'—';
+  $('mGpu').textContent=st.gpu&&st.gpu.utilization!=null?st.gpu.utilization+'%':'—';
+  $('mVram').textContent=st.gpu&&st.gpu.vram_used_mb!=null?Math.round(st.gpu.vram_used_mb/1024)+' GiB':'—';
+  // Precisión y presupuesto (solicitado vs efectivo).
+  const rt=st.runtime||{};
+  const precReq=rt.precision_requested||'fp32';
+  const precEff=rt.precision_effective||precReq;
+  $('mPrec').textContent=precReq+(precEff!==precReq?(' ('+precEff+' efectiva)'):'');
+  const budget=rt.vram_budget_effective_gib;
+  $('mBudget').textContent=budget!=null?budget+' GiB':'—';
+  // Configuración solicitada vs efectiva (con aviso de reinicio si difieren).
+  const lines=[];
+  const devReq=rt.device_requested||'auto', devEff=rt.device_effective||'unknown';
+  lines.push('Dispositivo: '+devReq+(devEff!==devReq?' (efectivo '+devEff+')':''));
+  lines.push('Precisión: '+precReq+' · Presupuesto: '+(budget!=null?budget+' GiB':'auto'));
+  // La disponibilidad de VRAM la calcula el backend con la misma
+  // semántica que la evaluación de carga (distingue memoria libre externa,
+  // reserva propia reutilizable, insuficiencia real y telemetría ausente). No
+  // se duplica aquí la lógica compleja del asignador.
+  if(st.model!=='loaded' && devReq!=='cpu' && st.memory && st.memory.line)lines.push(st.memory.line);
+  // Mostrar los avisos reales de la configuración aplicada (variable
+  // XLA_*_MEM_FRACTION preexistente, nvidia-smi ausente, presupuesto bajo mínimo).
+  if(rt.warnings&&rt.warnings.length)rt.warnings.forEach(w=>lines.push('AVISO: '+w));
+  if(st.last_error)lines.push('Último error: '+st.last_error);
+  if(st.precision_stats&&st.precision_stats.tensors_converted)lines.push('BF16 selectivo: '+st.precision_stats.tensors_converted+' tensores del depthformer convertidos.');
+  $('runtimeInfo').textContent=lines.join('\n');
+  $('mSes').textContent=st.session_active?'activa':'detenida';
+  const a=st.audio||{};
+  const tr=a.transport||{}; const frag=a.frag||{};
+  const sent=tr.sent||0, lost=tr.lost||0;
+  const lossPct=sent?((lost/sent)*100).toFixed(2)+'%':'—';
+  $('mLoss').textContent=lossPct+' ('+lost+' de '+sent+')';
+  const lat=a.latency_ms||{};
+  $('mLat').textContent=(lat.server_total_ms!=null?Math.round(lat.server_total_ms):'—')+' ms (servidor)';
+  $('mThr').textContent=(frag.frags_lost!=null?('frags '+frag.frags_lost+' · recup '+frag.frames_recovered):'—');
+  const rec=[];
+  if(st.model==='error')rec.push('• Error del modelo: '+(st.last_error||'motivo no disponible')+'.');
+  else if(st.model==='unloaded')rec.push('• Cargá el modelo (Configuración → Cargar modelo).');
+  else if(st.model==='loaded'&&!st.session_active)rec.push('• Iniciá la sesión y empezá a tocar (Estudio → Iniciar).');
+  if(lat.server_total_ms!=null&&lat.server_total_ms>150)rec.push('• Latencia alta: usá conexión directa y evitá WiFi congestionado.');
+  if(lossPct!=='—'&&lost>0)rec.push('• Hay pérdida de tramas: el PLC recupera la mayoría; si se corta, revisá la red.');
+  if(st.metrics&&st.metrics.rtf!=null&&st.metrics.rtf>1)rec.push('• RTF>1: el modelo va más lento que el tiempo real (GPU ocupada).');
+  if(!rec.length)rec.push('• Todo listo: tocá y el acompañamiento te sigue.');
+  $('mRecom').textContent=rec.join('\n');
+}
+async function refresh(){
+  const ep=sessionEpoch;
+  try{
+    const st=await authedJson('/api/status');
+    if(ep!==sessionEpoch) return;
+    status=st;render(st);setConn(true);
+  }catch(e){setConn(false);}
+}
+function bindSlider(id,valId){$(id).addEventListener('input',e=>$(valId).textContent=e.target.value);}
+['temp','topk','cfgM','cfgA','cfgR'].forEach((id)=>{const v={temp:'tempVal',topk:'topkVal',cfgM:'cfgMVal',cfgA:'cfgAVal',cfgR:'cfgRVal'}[id];bindSlider(id,v);});
+
+$('btnLoad').onclick=async()=>{$('btnLoad').disabled=true;await authedFetch('/api/model/load',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({use_gpu:true})});$('btnLoad').disabled=false;refresh();};
+$('btnUnload').onclick=async()=>{await authedFetch('/api/model/unload',{method:'POST'});refresh();};
+$('btnStart').onclick=async()=>{const b={style:$('style').value,role:$('role').value,cfg:{musiccoca:+$('cfgM').value,audio:+$('cfgA').value,role:+$('cfgR').value},temperature:+$('temp').value,top_k:+$('topk').value};const r=await authedFetch('/api/session/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(r.status===409){let detail='hay una sesión musical activa';try{const d=await r.json();if(d&&d.detail)detail=d.detail;}catch(e){}if(confirm(detail+' ¿Sustituir la sesión actual? Esto renovará el transporte de audio y puede interrumpir a quien esté tocando.')){await authedFetch('/api/session/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,takeover:true})});}}refresh();};
+$('btnStop').onclick=async()=>{await authedFetch('/api/session/stop',{method:'POST'});refresh();};
+$('btnReset').onclick=async()=>{await authedFetch('/api/session/reset',{method:'POST'});refresh();};
+
+async function loadPresets(){
+  const ep=sessionEpoch;
+  try{
+    const p=await authedJson('/api/presets');
+    if(ep!==sessionEpoch) return;
+    const g=$('presets');g.innerHTML='';
+    for(const [name,cfg] of Object.entries(p.presets||{})){
+      const b=document.createElement('button');
+      b.textContent=name.replace(/_/g,' ');
+      b.onclick=()=>{$('style').value=cfg.prompt||'';$('role').value=cfg.role||'bass';};
+      g.appendChild(b);
+    }
+  }catch(e){}
+}
+function buildSimpleControls(){
+  const g=$('simpleControls');g.innerHTML='';
+  const items=[
+    ['Fidelidad al instrumento','CFG audio (0.0–2.0). Efecto débil (aproximado): la correlación armónica del modelo es baja.','cfgA',0,2],
+    ['Libertad creativa','Temperatura de muestreo (0.6–1.5). Mayor = más variabilidad.','temp',0.6,1.5],
+    ['Densidad instrumental','Top-k de muestreo (5–100). Mayor = acompañamiento más denso.','topk',5,100],
+  ];
+  for(const [label,tip,target,lo,hi] of items){
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;align-items:center';
+    const lb=document.createElement('label');lb.style.cssText='min-width:150px;font-size:.85rem';lb.textContent=label;lb.title=tip;
+    const cur=document.getElementById(target);
+    const curVal=cur.value;
+    const val0=Math.round(((+curVal-lo)/(hi-lo))*100);
+    const sl=document.createElement('input');sl.type='range';sl.min='0';sl.max='100';sl.value=val0;sl.style.cssText='flex:1';
+    const val=document.createElement('span');val.style.cssText='min-width:40px;font-size:.8rem;text-align:right';val.textContent=val0;
+    sl.oninput=()=>{
+      const pct=+sl.value/100;
+      const v=(lo+pct*(hi-lo));
+      cur.value=v;
+      const ev=new Event('input');cur.dispatchEvent(ev);
+      val.textContent=sl.value;
+    };
+    row.appendChild(lb);row.appendChild(sl);row.appendChild(val);
+    g.appendChild(row);
+  }
+  const note=document.createElement('div');note.className='statusline';note.style.cssText='font-size:.75rem;margin-top:4px';
+  note.textContent='Pasa el cursor por cada control para ver el parámetro real y si es aproximado.';
+  g.appendChild(note);
+}
+$('btnSimple').onclick=()=>{
+  const adv=$('advancedControls'), sim=$('simpleControls');
+  const show=sim.style.display==='none';
+  sim.style.display=show?'flex':'none';
+  adv.style.display=show?'none':'block';
+  $('btnSimple').textContent=show?'Modo avanzado':'Modo simple';
+  if(show)buildSimpleControls();
+};
+
+function showSection(sec){
+  document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('active',b.dataset.tab===sec));
+  document.querySelectorAll('.panel[data-section]').forEach(p=>p.classList.toggle('show',p.dataset.section===sec));
+}
+document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>{
+  showSection(b.dataset.tab);
+  if(b.dataset.tab==='dispositivos') loadDevices();
+});
+document.querySelectorAll('.modebtn').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.modebtn').forEach(x=>x.classList.toggle('active',x===b));
+  const m=b.dataset.mode;
+  if(m==='vivo'){showSection('vivo');}
+  else if(m==='demo'){showSection('estudio');}
+  else{showSection('estudio');}
+});
+showSection('estudio');
+
+async function loadProfiles(){
+  const ep=sessionEpoch;
+  try{
+    const p=await authedJson('/api/profiles');
+    if(ep!==sessionEpoch) return;
+    const g=$('profiles');g.innerHTML='';
+    for(const [name,pf] of Object.entries(p.profiles||{})){
+      const b=document.createElement('button');
+      b.textContent=pf.label||name.replace(/_/g,' ');
+      b.title=pf.description||'';
+      b.onclick=()=>{
+        $('style').value=pf.prompt||'';
+        $('role').value=pf.role||'bass';
+        if(pf.temperature!=null){$('temp').value=pf.temperature;$('tempVal').textContent=pf.temperature;}
+        if(pf.top_k!=null){$('topk').value=pf.top_k;$('topkVal').textContent=pf.top_k;}
+        if(pf.cfg){$('cfgM').value=pf.cfg.musiccoca??1.4;$('cfgMVal').textContent=pf.cfg.musiccoca??1.4;
+                   $('cfgA').value=pf.cfg.audio??0.6;$('cfgAVal').textContent=pf.cfg.audio??0.6;
+                   $('cfgR').value=pf.cfg.role??3.6;$('cfgRVal').textContent=pf.cfg.role??3.6;}
+      };
+      g.appendChild(b);
+    }
+  }catch(e){}
+}
+
+async function loadDemos(){
+  const ep=sessionEpoch;
+  const box=$('demos');
+  try{
+    const demos=await authedJson('/api/demos');
+    if(ep!==sessionEpoch) return;
+    if(!demos.length){$('demosStatus').textContent='sin demostraciones';return;}
+    $('demosStatus').textContent='';
+    clearSectionUrls('demos');
+    box.innerHTML='';
+    for(const d of demos){
+      const row=document.createElement('div');
+      row.style.cssText='border:1px solid var(--line);border-radius:8px;padding:10px';
+      const title=document.createElement('div');
+      title.style.cssText='font-weight:600;margin-bottom:4px';
+      title.textContent=d.name.replace(/_/g,' ') + ' — ' + (d.metadata.prompt||'') + ' / ' + (d.metadata.role||'');
+      row.appendChild(title);
+      const meta=document.createElement('div');
+      meta.className='statusline';
+      meta.textContent='mezcla · acompañamiento · instrumento';
+      row.appendChild(meta);
+      const btns=document.createElement('div');
+      btns.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:6px';
+      for(const f of d.files){
+        const label=f.replace('.wav','').replace(/_/g,' ');
+        const b=document.createElement('button');
+        b.textContent='⬇ '+label;
+        b.style.cssText='font-size:.85rem';
+        b.onclick=()=>downloadFile('/api/demos/'+d.name+'/'+f, d.name+'_'+f, b);
+        btns.appendChild(b);
+      }
+      // Reproductor de mezcla con carga bajo demanda (no descarga al listar).
+      const player=makeLazyPlayer('/api/demos/'+d.name+'/mezcla.wav','demos',{label:'▶ mezcla'});
+      player.style.cssText='margin-top:6px';
+      row.appendChild(btns);
+      row.appendChild(player);
+      box.appendChild(row);
+    }
+  }catch(e){$('demosStatus').textContent='error: '+e;}
+}
+
+const playerTracks = {
+  instrumento: {label: 'Instrumento', el: null, gain: 1, muted: false, solo: false},
+  acompanamiento: {label: 'Acompañamiento', el: null, gain: 1, muted: false, solo: false},
+  mezcla: {label: 'Mezcla', el: null, gain: 1, muted: false, solo: false},
+};
+let playerDemo = null, playerVersion = 'demos', playing = false;
+let playerLoaded = false, playerLoading = false;
+
+async function loadPlayerDemo(){
+  const ep=sessionEpoch;
+  try{
+    playerDemo = $('playerDemo').value || playerDemo;
+    const box = $('playerTracks');
+    const tracks = ['instrumento','acompanamiento','mezcla'];
+    const demos = await authedJson('/api/demos');
+    if(ep!==sessionEpoch) return;
+    if(!$('playerDemo').options.length){
+      for(const d of demos){const o=document.createElement('option');o.value=d.name;o.textContent=d.name.replace(/_/g,' ');$('playerDemo').appendChild(o);}
+      playerDemo = $('playerDemo').value;
+    }
+    clearSectionUrls('player');
+    playerLoaded = false;
+    playing = false;
+    $('btnPlayPause').textContent = '▶ Play';
+    $('btnPlayPause').disabled = false;
+    box.innerHTML='';
+    for(const t of tracks){
+      const wrap = document.createElement('div');
+      wrap.style.cssText='display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px';
+      const name = document.createElement('span');name.style.cssText='min-width:110px;font-size:.85rem';name.textContent=playerTracks[t].label;
+      const vol = document.createElement('input');vol.type='range';vol.min='0';vol.max='1';vol.step='0.01';vol.value='1';vol.style.cssText='flex:1;max-width:140px';
+      const mute = document.createElement('button');mute.textContent='M';mute.style.cssText='font-size:.75rem;padding:4px 8px';
+      const solo = document.createElement('button');solo.textContent='S';solo.style.cssText='font-size:.75rem;padding:4px 8px';
+      const lvl = document.createElement('div');lvl.className='meter';lvl.style.cssText='flex:1;max-width:80px';lvl.innerHTML='<div></div>';
+      // Sin src: las pistas se cargan bajo demanda al pulsar Play por primera vez.
+      const a = document.createElement('audio');a.preload='none';a.style.display='none';
+      playerTracks[t].el = a;
+      vol.oninput=()=>{playerTracks[t].gain=+vol.value;a.volume=vol.value;};
+      mute.onclick=()=>{playerTracks[t].muted=!playerTracks[t].muted;a.muted=playerTracks[t].muted;mute.textContent=playerTracks[t].muted?'M✓':'M';};
+      solo.onclick=()=>{playerTracks[t].solo=!playerTracks[t].solo;applySolo();};
+      wrap.appendChild(name);wrap.appendChild(vol);wrap.appendChild(mute);wrap.appendChild(solo);wrap.appendChild(lvl);
+      box.appendChild(wrap);
+    }
+  }catch(e){}
+}
+function applySolo(){
+  const anySolo = Object.values(playerTracks).some(t=>t.solo);
+  for(const t of Object.values(playerTracks)){
+    if(t.el) t.el.muted = t.muted || (anySolo && !t.solo);
+  }
+}
+async function ensurePlayerLoaded(){
+  if(playerLoaded) return true;
+  if(playerLoading) return false;
+  playerLoading = true;
+  $('btnPlayPause').disabled = true;
+  $('btnPlayPause').textContent = 'cargando…';
+  try{
+    const tracks = ['instrumento','acompanamiento','mezcla'];
+    // Carga las tres pistas una sola vez; mediaUrl comparte las promesas.
+    await Promise.all(tracks.map(t =>
+      mediaUrl('/api/'+playerVersion+'/'+playerDemo+'/'+t+'.wav','player').then(u=>{
+        playerTracks[t].el.src = u;
+      })
+    ));
+    playerLoaded = true;
+    return true;
+  }catch(e){
+    return false;
+  }finally{
+    playerLoading = false;
+    $('btnPlayPause').disabled = false;
+    $('btnPlayPause').textContent = playing ? '⏸ Pausa' : '▶ Play';
+  }
+}
+async function playPause(){
+  if(playing){
+    const els = Object.values(playerTracks).map(t=>t.el).filter(Boolean);
+    els.forEach(a=>a.pause());
+    playing=false;$('btnPlayPause').textContent='▶ Play';
+    return;
+  }
+  if(!playerLoaded){
+    const ok = await ensurePlayerLoaded();
+    if(!ok) return;
+  }
+  const els = Object.values(playerTracks).map(t=>t.el).filter(Boolean);
+  if(!els.length) return;
+  const base = els[0]; let max=0; els.forEach(a=>{if(!isNaN(a.duration)&&a.duration>max)max=a.duration;});
+  els.forEach(a=>a.currentTime=0);
+  els.forEach(a=>a.play().catch(()=>{}));
+  playing=true;$('btnPlayPause').textContent='⏸ Pausa';
+}
+$('btnPlayPause').onclick=playPause;
+$('playerSeek').oninput=()=>{
+  const els=Object.values(playerTracks).map(t=>t.el).filter(Boolean);
+  els.forEach(a=>{if(!isNaN(a.duration))a.currentTime=(+$('playerSeek').value/100)*a.duration;});
+};
+$('playerDemo').onchange=loadPlayerDemo;
+$('playerVersion').onchange=()=>{playerVersion=$('playerVersion').value;loadPlayerDemo();};
+setInterval(()=>{
+  const a=playerTracks['instrumento'].el; if(!a)return;
+  if(!isNaN(a.duration)){$('playerSeek').value=(a.currentTime/a.duration)*100;
+    $('playerTime').textContent=fmt(a.currentTime)+' / '+fmt(a.duration);}
+},500);
+function fmt(s){const m=Math.floor(s/60),ss=Math.floor(s%60);return m+':'+String(ss).padStart(2,'0');}
+
+// ------------------------------------------------------------ Comienzo y tempo
+// El BPM (detectado o manual) es una REFERENCIA para dimensionar el
+// pre-roll; el motor sigue el pulso real del audio, sin cuantizar ni estirar.
+function getTempoMode(){
+  const r=document.querySelector('input[name=tempoMode]:checked');
+  return r ? r.value : 'auto';
+}
+function setTempoMode(mode){
+  document.querySelectorAll('input[name=tempoMode]').forEach(r=>{
+    r.checked=(r.value===mode);
+    r.closest('.tempo-radio').classList.toggle('on', r.checked);
+  });
+  $('bpmManualBox').style.display=(mode==='manual')?'':'none';
+  $('bpmDetectedBox').style.display=(mode==='auto')?'':'none';
+  renderTempo();
+}
+function getPreRollBeats(){ return $('preRoll').value; }
+function referenceBpmInfo(){
+  const mode=getTempoMode();
+  if(mode==='manual'){
+    const b=parseFloat($('bpmManual').value);
+    if(isFinite(b)&&b>=30&&b<=300) return {reliable:true,bpm:b};
+    return {reliable:false,bpm:null};
+  }
+  if(mode==='auto'){
+    const t=(analysis&&analysis.tempo)||{};
+    if(t.status==='detected'&&isFinite(analysis.bpm)&&analysis.bpm>0)
+      return {reliable:true,bpm:analysis.bpm};
+    return {reliable:false,bpm:null};
+  }
+  return {reliable:false,bpm:null}; // libre
+}
+function renderTempo(){
+  const mode=getTempoMode();
+  const info=referenceBpmInfo();
+  const beatsReq=getPreRollBeats();
+  let beats=0;
+  if(info.reliable){
+    beats=(beatsReq==='auto')?8:parseInt(beatsReq,10);
+  }
+  const sec=(beats>0&&info.bpm)? beats*60/info.bpm : 0;
+  $('preRollSec').textContent=(beats>0)? (beats+' pulsos ≈ '+sec.toFixed(2)+' s') : 'desactivado';
+
+  if(mode==='auto'){
+    $('bpmDetected').textContent = analysis ? tempoLabel(analysis) : 'analizá el audio';
+  }
+  let warn='';
+  if(mode==='manual' && !info.reliable && $('bpmManual').value!==''){
+    warn='ingresá un BPM válido entre 30 y 300';
+  } else if(mode==='auto' && analysis && !info.reliable){
+    warn='tempo incierto: no hay una referencia fiable; se prepara sin pre-roll en pulsos';
+  } else if(mode==='libre'){
+    warn='modo libre: sin imposición de BPM (libertad temporal del intérprete)';
+  }
+  $('tempoWarning').textContent=warn;
+}
+function tempoQuery(){
+  // Devuelve la cadena de consulta (o null si el BPM manual es inválido).
+  const mode=getTempoMode();
+  if(mode==='manual'){
+    const b=parseFloat($('bpmManual').value);
+    if(!isFinite(b)||b<30||b>300) return null;
+    return '&tempo_mode=manual&bpm='+encodeURIComponent(b)
+      +'&pre_roll_beats='+encodeURIComponent(getPreRollBeats());
+  }
+  return '&tempo_mode='+encodeURIComponent(mode)
+    +'&pre_roll_beats='+encodeURIComponent(getPreRollBeats());
+}
+
+// Tap Tempo: reloj monotónico de alta resolución (performance.now), mediana de
+// intervalos, rechazo de pulsaciones accidentales y reinicio tras pausa larga.
+function tapTempo(){
+  const now=performance.now();
+  if(tapTimes.length && now-tapTimes[tapTimes.length-1] > 3000) tapTimes=[]; // pausa prolongada
+  if(tapTimes.length){
+    const dt=now-tapTimes[tapTimes.length-1];
+    if(dt<200) return; // rechazo de doble pulsación accidental (=> >300 BPM)
+  }
+  tapTimes.push(now);
+  if(tapTimes.length>10) tapTimes.shift(); // ventana acotada
+  renderTap();
+}
+function tapBpmMedian(){
+  const iv=[];
+  for(let i=1;i<tapTimes.length;i++) iv.push(tapTimes[i]-tapTimes[i-1]);
+  if(!iv.length) return null;
+  const s=iv.slice().sort((a,b)=>a-b);
+  const mid=Math.floor(s.length/2);
+  return 60000/((s.length%2)? s[mid] : (s[mid-1]+s[mid])/2);
+}
+function renderTap(){
+  const bpm=tapBpmMedian();
+  if(bpm===null){ $('tapBpm').textContent='marcá al menos 2 pulsos'; return; }
+  const rounded=Math.round(bpm*10)/10;
+  $('tapBpm').textContent=rounded+' BPM (mediana de '+(tapTimes.length-1)+' intervalos)';
+  $('bpmManual').value=rounded; // editable tras el cálculo
+  if(getTempoMode()!=='manual') setTempoMode('manual');
+  else renderTempo();
+}
+function resetTapUI(){
+  tapTimes=[];
+  const el=$('tapBpm'); if(el) el.textContent='—';
+}
+$('btnTap').addEventListener('pointerdown',(e)=>{e.preventDefault();tapTempo();});
+$('btnTap').addEventListener('keydown',(e)=>{
+  if(e.key===' '||e.key==='Enter'||e.key==='t'||e.key==='T'){
+    if(e.repeat) return;
+    e.preventDefault(); // evita el click nativo de tecla (sin doble conteo)
+    tapTempo();
+  }
+});
+$('btnTapReset').addEventListener('pointerdown',(e)=>{e.preventDefault();resetTapUI();renderTempo();});
+// Atajo de teclado cuando el control está activo (sin repetir y sin interferir
+// con campos de texto).
+document.addEventListener('keydown',(e)=>{
+  if(e.repeat) return;
+  if(e.key!=='t'&&e.key!=='T') return;
+  const a=document.activeElement;
+  if(a===$('btnTap')) return; // el botón ya atiende su propia tecla (sin doble conteo)
+  if(a && (a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable)) return;
+  tapTempo();
+  $('btnTap').focus();
+});
+document.querySelectorAll('input[name=tempoMode]').forEach(r=>{
+  r.addEventListener('change',()=>setTempoMode(r.value));
+});
+$('preRoll').addEventListener('change',renderTempo);
+$('bpmManual').addEventListener('input',renderTempo);
+
+// Nunca mostrar «BPM 0» engañoso; distinguir el estado del tempo.
+function tempoLabel(a){
+  const t=(a&&a.tempo)||{};
+  switch(t.status){
+    case 'detected': return (Math.round((a.bpm||0)*10)/10)+' BPM';
+    case 'silence': return 'silencio';
+    case 'insufficient': return 'señal demasiado corta';
+    case 'uncertain': return 'pulso incierto';
+    case 'no_pulse': return 'sin pulso';
+    case 'error': return 'error de análisis';
+    default: return (a&&a.bpm>0)? a.bpm+' BPM':'—';
+  }
+}
+
+// Estado de alineación de una capa (documentada/desconocida).
+// La ausencia del campo NO significa que un proyecto antiguo carezca de
+// corrección manual: solo que no está documentada.
+function alignmentLabel(layer){
+  const al=(layer&&layer.params&&layer.params.alignment)||null;
+  if(al) return {txt:'✓ alineada', title:'Alineación documentada: '+al.strategy+' ('+al.applied_ms+' ms)'};
+  return {txt:'? alineación', title:'Alineación desconocida (material anterior; no se deduce que carezca de corrección manual)'};
+}
+
+async function loadProjects(){
+  const ep=sessionEpoch;
+  const box=$('projects');
+  try{
+    const list=await authedJson('/api/projects');
+    if(ep!==sessionEpoch) return;
+    clearSectionUrls('projects');
+    box.innerHTML='';
+    if(!list.length){box.innerHTML='<div class="statusline">sin proyectos</div>';return;}
+    for(const p of list){
+      const row=document.createElement('div');
+      row.style.cssText='border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      const name=document.createElement('span');
+      name.style.cssText='font-weight:600;flex:1';
+      name.textContent=(p.favorite?'★ ':'')+p.name+' ('+p.created.slice(0,16)+')';
+      row.appendChild(name);
+      for(const l of (p.layers||[])){
+        const b=document.createElement('button');
+        b.textContent='⬇ '+l.role;b.style.cssText='font-size:.8rem;padding:4px 8px';
+        b.onclick=()=>downloadFile('/api/projects/'+p.id+'/files/'+l.file, l.file, b);
+        row.appendChild(b);
+        const al=alignmentLabel(l);
+        const badge=document.createElement('span');
+        badge.className='statusline';
+        badge.textContent=al.txt;
+        badge.title=al.title;
+        badge.style.cssText='font-size:.7rem;color:var(--muted)';
+        row.appendChild(badge);
+      }
+      if(p.original!==undefined || (p._files||[]).includes('original.wav')){
+        const o=document.createElement('button');o.textContent='⬇ original';
+        o.style.cssText='font-size:.8rem;padding:4px 8px';
+        o.onclick=()=>downloadFile('/api/projects/'+p.id+'/files/original.wav', 'original.wav', o);
+        row.appendChild(o);
+      }
+      const up=document.createElement('button');up.textContent='+original';up.style.cssText='font-size:.8rem;padding:4px 8px';
+      up.onclick=async()=>{
+        const inp=document.createElement('input');inp.type='file';inp.accept='audio/wav,.wav';
+        inp.onchange=async()=>{
+          const fd=new FormData();fd.append('file',inp.files[0]);
+          await authedFetch('/api/projects/'+p.id+'/original',{method:'POST',body:fd});loadProjects();
+        };inp.click();
+      };
+      row.appendChild(up);
+      const gen=document.createElement('button');gen.textContent='+capa';gen.style.cssText='font-size:.8rem;padding:4px 8px';
+      gen.onclick=async()=>{
+        const role=prompt('Rol (bass, drums, other, bass+drums, ...):','bass');
+        if(!role)return;
+        const tq=tempoQuery()||'';
+        await authedFetch('/api/projects/'+p.id+'/layers?role='+encodeURIComponent(role)+tq,{method:'POST'});
+        loadProjects();
+      };
+      row.appendChild(gen);
+      const del=document.createElement('button');del.textContent='✕';del.style.cssText='font-size:.8rem;padding:4px 8px;color:var(--err)';
+      del.onclick=async()=>{if(confirm('Eliminar proyecto?')){await authedFetch('/api/projects/'+p.id,{method:'DELETE'});loadProjects();}};
+      row.appendChild(del);
+      box.appendChild(row);
+    }
+  }catch(e){box.innerHTML='<div class="statusline">error: '+e+'</div>';}
+}
+
+$('btnProjCreate').onclick=async()=>{
+  const n=$('projName').value.trim();if(!n)return;
+  await authedFetch('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});
+  $('projName').value='';loadProjects();
+};
+
+$('btnGenerate').onclick=async()=>{
+  const f=$('wavFile').files[0];if(!f)return;
+  const tq=tempoQuery();
+  if(tq===null){$('genStatus').textContent='ingresá un BPM válido (30–300) o usá el modo automático';return;}
+  $('genStatus').textContent='generando…';$('btnGenerate').disabled=true;
+  const fd=new FormData();fd.append('file',f);
+  try{
+    const r=await authedFetch('/api/generate?style='+encodeURIComponent($('style').value)+'&role='+encodeURIComponent($('role').value)+tq,{method:'POST',body:fd});
+    if(!r.ok){
+      // Leer el detalle estructurado de la respuesta (no limitarse a
+      // «error: 507»). Se conserva la información para reintentar.
+      let msg='error: '+r.status;
+      try{const d=await r.json();if(d&&d.detail)msg=d.detail;else if(d&&d.error)msg=d.error+(d.detail?': '+d.detail:'');}catch(e){}
+      $('genStatus').textContent=msg;
+      return;
+    }
+    const blob=await r.blob();
+    clearSectionUrls('gen');
+    const url=URL.createObjectURL(blob);objectUrls.add(url);sectionUrls['gen'].push(url);
+    const rtf=r.headers.get('X-RTF');
+    const preSec=r.headers.get('X-Pre-Roll-Seconds');
+    const preBeats=r.headers.get('X-Pre-Roll-Beats');
+    const link=document.createElement('a');link.className='dl';link.href=url;link.setAttribute('download','acompanamiento.wav');link.textContent='descargar WAV';
+    $('genStatus').textContent='listo (RTF '+rtf+') — ';
+    $('genStatus').appendChild(link);
+    if(preSec!==null) $('preRollSec').textContent=(preBeats==='0'?'desactivado':preBeats+' pulsos ≈ '+preSec+' s');
+  }catch(e){$('genStatus').textContent='error: '+e;}
+  finally{$('btnGenerate').disabled=false;}
+};
+
+$('btnVersions').onclick=async()=>{
+  const f=$('wavFile').files[0];if(!f)return;
+  const tq=tempoQuery();
+  if(tq===null){$('genStatus').textContent='ingresá un BPM válido (30–300) o usá el modo automático';return;}
+  $('genStatus').textContent='enviando…';$('btnVersions').disabled=true;
+  const fd=new FormData();fd.append('file',f);
+  try{
+    const r=await authedFetch('/api/generate_versions?style='+encodeURIComponent($('style').value)+'&role='+encodeURIComponent($('role').value)+'&n=3'+tq,{method:'POST',body:fd});
+    const {job_id}=await r.json();
+    const box=$('versions');clearSectionUrls('versions');box.innerHTML='';
+    const poll=setInterval(async()=>{
+      const j=await authedJson('/api/jobs/'+job_id);
+      $('genStatus').textContent='trabajo '+job_id+': '+j.done+'/'+j.n+' ('+Math.round(j.progress*100)+'%)';
+      box.innerHTML='';
+      for(const v of j.versions||[]){
+        const row=document.createElement('div');
+        row.style.cssText='border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+        const num=document.createElement('span');num.style.minWidth='60px';num.textContent='#'+v.n;
+        const meta=document.createElement('span');meta.className='statusline';meta.textContent='chroma '+v.chroma_corr+' · peak '+v.peak;
+        const dl=document.createElement('button');dl.textContent='⬇ descargar';dl.style.cssText='font-size:.8rem;padding:4px 8px';
+        dl.onclick=()=>downloadFile('/api/jobs/'+job_id+'/versions/'+v.n, 'version_'+v.n+'.wav', dl);
+        const player=makeLazyPlayer('/api/jobs/'+job_id+'/versions/'+v.n,'versions',{label:'▶',height:'28px'});
+        row.appendChild(num);row.appendChild(meta);row.appendChild(dl);row.appendChild(player);
+        box.appendChild(row);
+      }
+      if(j.status==='done'||j.status==='error'||j.status==='cancelled'){
+        clearInterval(poll);$('btnVersions').disabled=false;
+        $('genStatus').textContent='trabajo '+j.status+(j.error?': '+j.error:'');
+      }
+    },2000);
+  }catch(e){$('genStatus').textContent='error: '+e;$('btnVersions').disabled=false;}
+};
+
+$('btnDemo').onclick=async()=>{
+  const f=$('demoFile').files[0];if(!f)return;
+  $('demoStatus').textContent='iniciando demo (reloj real)…';$('btnDemo').disabled=true;
+  const fd=new FormData();fd.append('file',f);
+  try{
+    const r=await authedFetch('/api/demo/start?style='+encodeURIComponent($('style').value)+'&role='+encodeURIComponent($('role').value),{method:'POST',body:fd});
+    const data=await r.json();
+    if(data.error){$('demoStatus').textContent='error: '+data.error;$('btnDemo').disabled=false;return;}
+    const poll=setInterval(async()=>{
+      const s=await authedJson('/api/demo/status');
+      $('demoStatus').textContent='demo: '+s.frames+'/'+s.total+' tramas ('+Math.round(s.progress*100)+'%)';
+      if(s.status==='done'||s.status==='error'||s.status==='cancelled'){
+        clearInterval(poll);$('btnDemo').disabled=false;
+        $('demoStatus').textContent='demo '+s.status+(s.error?': '+s.error:'');
+        if(s.output){
+          clearSectionUrls('demos');
+          const player=makeLazyPlayer('/api/recordings/demo/demo_acompanamiento.wav','demos',{label:'▶ reproducir demo'});
+          $('demoPlayer').innerHTML='';
+          $('demoPlayer').appendChild(player);
+        }
+      }
+    },1000);
+  }catch(e){$('demoStatus').textContent='error: '+e;$('btnDemo').disabled=false;}
+};
+$('btnDemoStop').onclick=async()=>{await authedFetch('/api/demo/stop',{method:'POST'});};
+
+function renderAnalysis(a){
+  const g=$('analysis');g.innerHTML='';
+  const items=[['Duración',a.duration_sec+' s'],['BPM',tempoLabel(a)],['Tonalidad',a.key?a.key.key+' ('+Math.round(a.key.confidence*100)+'%)':''],['Densidad',a.onset_density+' onsets/s'],['RMS',a.rms_db+' dBFS']];
+  for(const [k,v] of items){
+    const m=document.createElement('div');m.className='metric';
+    const kd=document.createElement('div');kd.className='k';kd.textContent=k;
+    const vd=document.createElement('div');vd.className='v';vd.textContent=v;
+    m.appendChild(kd);m.appendChild(vd);
+    g.appendChild(m);
+  }
+}
+async function analyzeWav(manual){
+  const f=$('wavFile').files[0];if(!f)return;
+  if(manual){$('genStatus').textContent='analizando…';$('btnAnalyze').disabled=true;}
+  const fd=new FormData();fd.append('file',f);
+  try{
+    const r=await authedFetch('/api/analyze',{method:'POST',body:fd});
+    if(!r.ok){if(manual)$('genStatus').textContent='error: '+r.status;return;}
+    const a=await r.json();
+    analysis=a;
+    if(manual)$('genStatus').textContent='';
+    renderAnalysis(a);
+    renderTempo();
+  }catch(e){if(manual)$('genStatus').textContent='error: '+e;}
+  finally{if(manual)$('btnAnalyze').disabled=false;}
+}
+$('btnAnalyze').onclick=()=>analyzeWav(true);
+$('wavFile').addEventListener('change',()=>{analysis=null;analyzeWav(false);});
+
+// WebSocket para telemetría en tiempo real (autentica con el primer mensaje).
+let ws=null, wsTimer=null;
+function connectWs(){
+  if(!authToken) return;
+  try{
+    closeWs();
+    ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+    ws.onopen=()=>{ws.send(JSON.stringify({type:'auth',token:authToken}));};
+    ws.onmessage=e=>{
+      let d; try{d=JSON.parse(e.data);}catch(err){return;}
+      if(d.type==='auth_error'||d.type==='auth_required'){setConn(false);return;}
+      status=d;render(status);setConn(true);
+    };
+    ws.onclose=()=>{setConn(false); if(authToken){clearTimeout(wsTimer);wsTimer=setTimeout(connectWs,3000);}};
+  }catch(e){}
+}
+window.addEventListener('beforeunload',releaseMedia);
+
+// ------------------------------------------- panel de dispositivos
+function fmtExpiry(ts){
+  if(!ts) return 'sin vencimiento';
+  const d=new Date(ts*1000);
+  return isNaN(d.getTime())?'—':d.toLocaleString();
+}
+async function loadDevices(){
+  const ep=sessionEpoch;
+  const box=$('devices');
+  try{
+    const list=await authedJson('/api/session/devices');
+    if(ep!==sessionEpoch) return;
+    const cur=storedDevice();
+    box.innerHTML='';
+    if(!list.length){box.innerHTML='<div class="statusline">sin dispositivos vinculados</div>';return;}
+    for(const dev of list){
+      const row=document.createElement('div');
+      row.style.cssText='border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      const name=document.createElement('span');
+      name.style.cssText='font-weight:600;flex:1';
+      const actual = cur && cur.id===dev.id;
+      name.textContent=(dev.label||'dispositivo')+(actual?' · (actual)':'');
+      row.appendChild(name);
+      const meta=document.createElement('span');
+      meta.className='statusline';
+      meta.textContent='vinculado '+String(dev.created||'').slice(0,16)
+        +(dev.expires_at?' · vence '+fmtExpiry(dev.expires_at):'');
+      row.appendChild(meta);
+      if(dev.revoked || dev.expired){
+        const b=document.createElement('span');
+        b.className='badge'; b.textContent=dev.revoked?'revocado':'vencido';
+        row.appendChild(b);
+      }
+      const rev=document.createElement('button');
+      rev.textContent='Revocar'; rev.style.cssText='font-size:.8rem;padding:4px 8px;color:var(--err)';
+      rev.onclick=async()=>{
+        if(confirm('¿Revocar este dispositivo?')){
+          await authedFetch('/api/session/devices/'+encodeURIComponent(dev.id),{method:'DELETE'});
+          loadDevices();
+        }
+      };
+      row.appendChild(rev);
+      box.appendChild(row);
+    }
+  }catch(e){box.innerHTML='<div class="statusline">error al listar dispositivos</div>';}
+}
+$('btnPair').onclick=async()=>{
+  $('pairStatus').textContent='generando…'; $('pairLink').style.display='none';
+  try{
+    const r=await authedFetch('/api/pair',{method:'POST'});
+    if(!r.ok){$('pairStatus').textContent='no se pudo generar el enlace (HTTP '+r.status+')';return;}
+    const d=await r.json();
+    $('pairUrl').textContent=d.pairing_url;
+    $('pairLink').style.display='flex';
+    $('pairStatus').textContent='enlace de un solo uso (expira en ~'+Math.max(1,Math.round((d.expires_in||300)/60))+' min)';
+    $('pairHint').textContent = d.loopback
+      ? 'Este enlace apunta a esta máquina (localhost). Para usarlo desde otro equipo, configurá MAGENTA_EXTERNAL_URL en el servidor (una URL https o de una red protegida) y volvé a generarlo.'
+      : '';
+  }catch(e){$('pairStatus').textContent='no se pudo generar el enlace';}
+};
+$('btnCopyPair').onclick=async()=>{
+  const u=$('pairUrl').textContent;
+  try{ await navigator.clipboard.writeText(u); $('pairStatus').textContent='enlace copiado al portapapeles'; }
+  catch(e){ $('pairStatus').textContent='copiá manualmente el enlace de arriba'; }
+};
+$('btnRevokeAll').onclick=async()=>{
+  if(!confirm('¿Revocar todos los dispositivos vinculados?')) return;
+  await authedFetch('/api/session/devices',{method:'DELETE'});
+  loadDevices();
+};
+
+function startApp(){
+  if(statusTimer) return;  // idempotente: no duplicar el sondeo de estado.
+  loadPresets();
+  loadProfiles();
+  loadDemos();
+  loadPlayerDemo();
+  loadProjects();
+  statusTimer = setInterval(refresh,2000);
+}
+
+// Vinculación de dispositivo: enlace `/#pair=<código>` de un solo uso.
+// El fragmento nunca se envía al servidor y se retira de la barra de inmediato.
+// Devuelve 'none' (no hay código en la URL) o 'done' (vínculo manejado: éxito o
+// error). En caso de error el mensaje permanece visible.
+async function redeemPairingCode(){
+  const m = location.hash.match(/[#&]pair=([^&]+)/);
+  if(!m) return 'none';
+  const code = decodeURIComponent(m[1]);
+  history.replaceState(null, '', location.pathname + location.search);
+  try{
+    const r = await fetch('/api/pair/redeem', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code})
+    });
+    if(!r.ok){ showAuth('Enlace de vinculación inválido o vencido.'); return 'done'; }
+    const data = await r.json();
+    const res = await tryLogin(data.token);
+    if(res==='ok'){ hideAuth(); startApp(); refresh(); connectWs(); return 'done'; }
+    if(res==='invalid'){ showAuth('No se pudo vincular este dispositivo.'); return 'done'; }
+    showDisconnected(); return 'done';
+  }catch(e){
+    showAuth('No se pudo vincular. Verificá el enlace y la conexión.');
+    return 'done';
+  }
+}
+
+// Arranque: vinculación por enlace, luego dispositivo recordado, luego sesión.
+(async function init(){
+  if(await redeemPairingCode() !== 'none') return;
+  if(await tryDeviceLogin() !== 'none') return;
+  if(authToken){
+    const res=await tryLogin(authToken);
+    if(res==='ok'){hideAuth();startApp();refresh();connectWs();}
+    else if(res==='invalid'){authToken='';sessionStorage.removeItem('magenta_token');showAuth('');}
+    else{showDisconnected();}
+  }else{
+    showAuth('');
+  }
+})();
+
+</script>
+</body>
+</html>

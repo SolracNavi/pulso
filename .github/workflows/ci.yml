@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Solo lectura y sin secretos: seguro para pull requests desde forks.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.6.6"
+
+jobs:
+  quick:
+    name: Syntax, client tests and client installation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: System packages
+        run: sudo apt-get update -q && sudo apt-get install -y -q libportaudio2
+      - name: Shell syntax
+        run: git ls-files '*.sh' | xargs -n1 bash -n
+      - name: Python syntax
+        run: |
+          uv venv --python 3.12 .venv
+          .venv/bin/python -m compileall -q audio client inference model_management server transport scripts tests benchmarks examples
+      - name: Client tests
+        run: |
+          uv pip install --python .venv/bin/python -r configs/requirements-client.txt pytest==9.2.0
+          .venv/bin/python -m pytest -q tests/test_packet.py tests/test_loss_sim.py tests/test_name_resolution.py tests/test_client_deploy_428b.py tests/test_start_jam.py tests/test_stop_jam.py
+      - name: Install, verify and uninstall the client
+        env:
+          HOME: ${{ runner.temp }}/home
+        run: |
+          mkdir -p "$HOME"
+          ./install.sh --client --yes
+          "$HOME/.local/bin/magenta-install" --verify
+          "$HOME/.local/bin/magenta-client" --help
+          ./install.sh --uninstall --yes
+
+  full:
+    name: Lockfile and complete CPU suite
+    needs: quick
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: System packages
+        run: sudo apt-get update -q && sudo apt-get install -y -q libportaudio2
+      - name: Prepare the pinned engine
+        run: ./scripts/prepare-engine.sh
+      - name: Lockfile
+        run: uv lock --check
+      - name: Dependencies without the NVIDIA packages
+        run: |
+          skip=$(grep -oE '^name = "(nvidia-[^"]+|jax-cuda12-[^"]+)"' uv.lock | cut -d'"' -f2 | sed 's/^/--no-install-package /')
+          uv sync --locked --extra full $skip
+      - name: Tests
+        run: ./scripts/run-tests.sh

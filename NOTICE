@@ -1,0 +1,6 @@
+Pulso
+Copyright 2026 Carlos Ponticelli
+
+The files in patches/ modify Magenta RealTime
+(https://github.com/magenta/magenta-realtime), Copyright 2026 Google LLC,
+licensed under the Apache License, Version 2.0.

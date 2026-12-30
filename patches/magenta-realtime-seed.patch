@@ -1,0 +1,69 @@
+diff --git a/magenta_rt/jax/system.py b/magenta_rt/jax/system.py
+index 2b773da..eb5d46c 100644
+--- a/magenta_rt/jax/system.py
++++ b/magenta_rt/jax/system.py
+@@ -194,6 +194,7 @@ class MagentaRTSystem:
+       temperature: float = 1.3,
+       top_k: int = 40,
+       cfg_scales: dict[str, float] | None = None,
++      seed: int = 0,
+   ):
+     """Initialise the system: build model, load weights, JIT-compile.
+ 
+@@ -211,6 +212,7 @@ class MagentaRTSystem:
+     self._model = model_configs.get_model_class(size)()
+     self._size = size
+     self._style_model = style_model or musiccoca.MusicCoCa()
++    self._seed = seed
+ 
+     depthformer_config = self._model.depthformer_config()
+     rvq_truncation = self._model.spectrostream.rvq_truncation_level
+@@ -275,7 +277,7 @@ class MagentaRTSystem:
+     )
+     rngs = {
+         'params': jax.random.PRNGKey(42),
+-        'random': jax.random.PRNGKey(0),
++        'random': jax.random.PRNGKey(self._seed),
+     }
+ 
+     @jax.jit
+@@ -286,6 +288,15 @@ class MagentaRTSystem:
+           method=self._sampler.get_initial_state,
+       )
+ 
++    @jax.jit
++    def _init_state_rng(params, constants, rng):
++      rngs2 = {'params': jax.random.PRNGKey(42), 'random': rng}
++      return self._sampler.apply(
++          params, batch_size, input_channel_spec,
++          constants=constants, training=False, rngs=rngs2,
++          method=self._sampler.get_initial_state,
++      )
++
+     @functools.partial(jax.jit, donate_argnums=(3,))
+     def _streaming_step(params, x, constants, state):
+       return self._sampler.apply(
+@@ -295,6 +306,7 @@ class MagentaRTSystem:
+       )
+ 
+     self._jit_init_state = _init_state
++    self._jit_init_state_rng = _init_state_rng
+ 
+     # AOT compile streaming_step with concrete args.
+     logger.info('Compiling...')
+@@ -315,6 +327,15 @@ class MagentaRTSystem:
+ 
+     logger.info('Compilation time: %.1fs', time.time() - t0)
+ 
++  def init_state(self, seed: int = 0, constants=None) -> sl.State:
++    """Crea el estado inicial con una semilla dada (sin recompilar).
++
++    Permite generar múltiples versiones de una misma entrada con semillas
++    distintas usando el mismo modelo compilado.
++    """
++    rng = jax.random.PRNGKey(seed)
++    return self._jit_init_state_rng(self._params, constants or {}, rng)
++
+   def embed_style(
+       self, text_or_audio: str | audio.Waveform,
+       pool_across_time: bool = True,

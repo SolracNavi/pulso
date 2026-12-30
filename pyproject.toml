@@ -1,0 +1,73 @@
+[project]
+name = "magenta-linux"
+version = "0.5.0b1"
+description = "Pulso: AI-powered musical accompaniment for Linux, built on Magenta RealTime 3."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+authors = [{ name = "Carlos Ponticelli" }]
+keywords = ["music", "generation", "real-time", "audio", "jax", "cuda", "magenta"]
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+# Dependencia común a todos los perfiles (transporte/audio usan numpy).
+dependencies = [
+    "numpy==2.3.5",
+]
+
+[project.optional-dependencies]
+# Cliente musical ligero: captura, reproducción, control HTTP y transporte UDP.
+# Sin JAX/CUDA/motor generativo. (soundfile para el cliente de archivo.)
+client = [
+    "sounddevice==0.5.6",
+    "soundfile==0.14.0",
+]
+
+# Servidor de inferencia + API/web. No requiere hardware de captura de audio.
+server = [
+    "magenta-rt[jax]",
+    "jax[cuda12]==0.12.1",
+    "fastapi==0.168.0",
+    "uvicorn[standard]==0.56.0",
+    "websockets==17.4",
+    "python-multipart==0.0.34",
+    "python-dotenv==1.2.4",
+    "psutil==7.2.2",
+    "aiofiles==25.1.0",
+    "soundfile==0.14.0",
+    "librosa==1.0.1",
+]
+
+# Unión de servidor y cliente en una misma máquina.
+full = [
+    "magenta-linux[client]",
+    "magenta-linux[server]",
+]
+
+[dependency-groups]
+# Herramientas de desarrollo y pruebas. No se instalan en producción.
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov",
+    "playwright==1.66.0",
+]
+
+# El motor externo se instala desde la copia preparada y parcheada
+# (ver configs/engine-manifest.toml y scripts/prepare-engine.sh). uv NO lo
+# obtiene de git: así el paquete importado es siempre el motor parcheado.
+[tool.uv.sources]
+magenta-rt = { path = "vendor/magenta-realtime" }
+
+# Aplicación (no es una biblioteca): uv instala SOLO las dependencias, no el
+# proyecto en sí. El código se ejecuta desde el checkout.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

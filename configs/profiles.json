@@ -1,0 +1,50 @@
+{
+  "comment": "Perfiles de interpretación. Cada perfil mapea a parámetros REALES del modelo (prompt->MusicCoCa, role->instrumento, temperature/top_k->muestreo, cfg->tokens de guía). Los efectos de temperature/top_k sobre variabilidad y de role/prompt sobre instrumento/estilo son comprobables; pre_roll reduce el warm-up inicial (verificado).",
+  "profiles": {
+    "acompanante_discreto": {
+      "label": "Acompañante discreto",
+      "description": "Baja densidad, alta fidelidad al pulso; orientado a dejar espacio al solista.",
+      "prompt": "subtle minimal accompaniment",
+      "role": "other",
+      "temperature": 0.8,
+      "top_k": 10,
+      "cfg": { "musiccoca": 1.4, "audio": 0.6, "role": 2.0 }
+    },
+    "musico_sesion": {
+      "label": "Músico de sesión",
+      "description": "Seguimiento armónico, acompañamiento estable, se adapta a los cambios de acordes.",
+      "prompt": "session musician",
+      "role": "bass+drums",
+      "temperature": 1.0,
+      "top_k": 60,
+      "cfg": { "musiccoca": 1.4, "audio": 0.6, "role": 3.6 }
+    },
+    "banda_acompanamiento": {
+      "label": "Banda de acompañamiento",
+      "description": "Bajo y batería, base rítmica sólida, coherente con el género.",
+      "prompt": "bass and drums",
+      "role": "bass+drums",
+      "temperature": 1.0,
+      "top_k": 30,
+      "cfg": { "musiccoca": 1.4, "audio": 0.6, "role": 3.6 }
+    },
+    "improvisador": {
+      "label": "Improvisador",
+      "description": "Mayor libertad melódica, variaciones creativas, interacción activa.",
+      "prompt": "improvised solo",
+      "role": "other",
+      "temperature": 1.3,
+      "top_k": 60,
+      "cfg": { "musiccoca": 2.0, "audio": 0.6, "role": 2.0 }
+    },
+    "experimental": {
+      "label": "Experimental",
+      "description": "Exploración tímbrica, interpretaciones menos convencionales.",
+      "prompt": "experimental textures",
+      "role": "other",
+      "temperature": 1.5,
+      "top_k": 100,
+      "cfg": { "musiccoca": 3.0, "audio": 0.3, "role": 1.0 }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+diff --git a/magenta_rt/jax/spectrostream.py b/magenta_rt/jax/spectrostream.py
+index 752f9ab..9ac2f57 100644
+--- a/magenta_rt/jax/spectrostream.py
++++ b/magenta_rt/jax/spectrostream.py
+@@ -321,6 +321,10 @@ def spectrostream_stft_config(
+               expected_input_spec=sl.ShapeDType(
+                   (fft_length // 2 + 1,), jnp.complex64
+               ),
++              # El STFT produce salida multicanal ([..., bins, c]); la lambda
++              # maneja mono y estéreo, así que no validamos el spec (igual que
++              # la implementación MLX en mlx/spectrostream/modeling.py).
++              validate_input_spec=False,
+               mask_required=False,
+           ),
+           # [b, t // frame_step, fft_length // 2, c * 2]

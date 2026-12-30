@@ -1,0 +1,57 @@
+{
+  "comment": "Controles simples (modo simple, sección 9). Cada control mapea a parámetros REALES del modelo o post-proceso. 'aproximado' indica que el efecto es débil o indirecto (verificado experimentalmente en docs/capabilities.md).",
+  "controls": {
+    "fidelidad": {
+      "label": "Fidelidad al instrumento",
+      "param": "cfg.audio",
+      "range": [0.0, 2.0],
+      "default": 0.6,
+      "aproximado": true,
+      "desc": "Guía de audio (CFG). Efecto débil: la correlación armónica del modelo es baja por diseño."
+    },
+    "creatividad": {
+      "label": "Libertad creativa",
+      "param": "temperature",
+      "range": [0.6, 1.5],
+      "default": 1.0,
+      "aproximado": false,
+      "desc": "Temperatura de muestreo. Mayor = más variabilidad (y más riesgo de incoherencia)."
+    },
+    "densidad": {
+      "label": "Densidad instrumental",
+      "param": "top_k",
+      "range": [5, 100],
+      "default": 30,
+      "aproximado": false,
+      "desc": "Top-k de muestreo. Mayor = muestreo más diverso (acompañamiento más denso)."
+    },
+    "intensidad": {
+      "label": "Intensidad del acompañamiento",
+      "param": "output_gain",
+      "range": [0.0, 1.5],
+      "default": 1.0,
+      "aproximado": false,
+      "desc": "Ganancia de salida (post-proceso, no del modelo)."
+    },
+    "protagonismo": {
+      "label": "Protagonismo",
+      "param": "output_gain",
+      "range": [0.0, 1.5],
+      "default": 1.0,
+      "aproximado": false,
+      "desc": "Nivel del acompañamiento en la mezcla (post-proceso)."
+    },
+    "respeto_silencios": {
+      "label": "Respeto por los silencios",
+      "param": "role",
+      "range": null,
+      "default": "other",
+      "aproximado": true,
+      "desc": "Perfil 'Acompañante discreto' (rol other + temperature 0.8 + top_k 10). Aproximado."
+    }
+  },
+  "restore": {
+    "google_defaults": {"temperature": 1.0, "top_k": 30, "cfg": {"musiccoca": 1.4, "audio": 0.6, "role": 3.6}},
+    "project_defaults": {"temperature": 1.0, "top_k": 30, "cfg": {"musiccoca": 1.4, "audio": 0.6, "role": 3.6}}
+  }
+}

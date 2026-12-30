@@ -1,0 +1,82 @@
+name: Hardware report / Informe de hardware
+description: Tell us how Pulso runs on your machine, whether it works or not. / Contanos cómo funciona en tu equipo.
+title: "[Hardware] "
+labels: ["hardware testing"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `./scripts/check-hardware.sh` prints most of this. Remove host names, IP addresses and personal paths.
+  - type: input
+    id: distro
+    attributes: {label: Distribution / Distribución, placeholder: Debian 13}
+    validations: {required: true}
+  - type: input
+    id: kernel
+    attributes: {label: Kernel, placeholder: "6.12"}
+    validations: {required: true}
+  - type: input
+    id: gpu
+    attributes: {label: GPU, placeholder: NVIDIA RTX 3090}
+    validations: {required: true}
+  - type: input
+    id: vram
+    attributes: {label: VRAM, placeholder: 24 GiB}
+    validations: {required: true}
+  - type: input
+    id: driver
+    attributes: {label: NVIDIA driver, placeholder: "550.163.01"}
+    validations: {required: true}
+  - type: input
+    id: ram
+    attributes: {label: RAM, placeholder: 64 GiB}
+    validations: {required: true}
+  - type: input
+    id: audio
+    attributes:
+      label: Audio interface / Interfaz de audio
+      description: Only for live sessions. / Solo para sesiones en vivo.
+  - type: dropdown
+    id: audio_system
+    attributes:
+      label: Audio system / Sistema de audio
+      options: [Not used / No se usó, PipeWire, JACK, ALSA, PulseAudio]
+    validations: {required: true}
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Installation profile / Perfil de instalación
+      options: [SERVER, CLIENT, FULL]
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Pulso version or commit / Versión o commit}
+    validations: {required: true}
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result / Resultado
+      options:
+        - Works / Funciona
+        - Works with problems / Funciona con problemas
+        - Installs but does not load the model / Instala pero no carga el modelo
+        - Does not install / No instala
+    validations: {required: true}
+  - type: input
+    id: latency
+    attributes:
+      label: Latency or generation time / Latencia o tiempo de generación
+      description: Say how you measured it. / Indicá cómo lo mediste.
+      placeholder: 60 s of audio generated in 45 s, FP32
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / Observaciones
+      description: Options used (--precision, --vram-budget), errors, impressions.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy / Privacidad
+      options:
+        - label: I removed credentials and personal data. / Quité credenciales y datos personales.
+          required: true

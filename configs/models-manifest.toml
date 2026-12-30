@@ -1,0 +1,190 @@
+# Manifiesto de modelos (fuente única de verdad) — Pulso.
+#
+# Describe los pesos y recursos necesarios para ejecutar MRT3 (modelo
+# `mrt3_base`) completamente offline. Los pesos NO se incluyen en el repositorio
+# Git: el gestor `scripts/models.sh` y el servidor leen SOLO este archivo para
+# resolver fuentes, revisiones, tamaños y hashes, y descargan los archivos
+# desde las fuentes oficiales autorizadas.
+#
+# Reglas del manifiesto:
+# - `revision` es una etiqueta/commit inmutable, nunca `main`/`master`/`latest`.
+# - `sha256` es el SHA-256 del CONTENIDO del archivo descargado. No es el hash
+#   de un commit ni de un puntero Git LFS. En Hugging Face el campo `lfs.oid`
+#   del árbol de archivos ES el SHA-256 del contenido; aquí se verificó ese
+#   hecho criptográficamente contra una descarga local (ver
+#   `docs/model-management.md`).
+# - No se inventan hashes ni revisiones: cada valor proviene de la API oficial
+#   de Hugging Face (`https://huggingface.co/api/models/google/magenta-realtime-3`).
+#
+# Licencias (ver MODEL_LICENSES.md):
+# - Código del motor (magenta-realtime): Apache-2.0 (Google LLC).
+# - Pesos del modelo (este repositorio HF): CC-BY-4.0.
+# No hay puerta de aceptación (click-through) en la fuente oficial; la descarga
+# es pública y sin token. El gestor muestra la licencia y los términos antes de
+# descargar y pide confirmación explícita (no acepta contratos por el usuario).
+
+[manifest]
+schema_version = 1
+title = "Modelos de Pulso (MRT3)"
+
+# ---------------------------------------------------------------------------
+# Modelo
+# ---------------------------------------------------------------------------
+
+[[models]]
+id = "mrt3_base"
+name = "Magenta RealTime 3 — base (audio-to-audio)"
+description = "Modelo de acompañamiento musical en tiempo real (2.3B parámetros) que escucha una pista de entrada y genera un acompañamiento sincronizado, guiado por un prompt de estilo y un rol objetivo."
+provider = "Google DeepMind"
+repository = "https://huggingface.co/google/magenta-realtime-3"
+# Etiqueta inmutable del repositorio HF (no una rama). Puntos al commit indicado.
+revision = "mrt3-3.0.0"
+revision_commit = "5a1a3f5e5471197d4dfc206329322bc85b164653"
+engine_compat = "magenta-rt 3.0.0 (backend JAX, vendored)"
+license = "CC-BY-4.0"
+license_url = "https://creativecommons.org/licenses/by/4.0/legalcode"
+license_note = "Pesos bajo Creative Commons Attribution 4.0; el código del motor está bajo Apache-2.0. Términos de uso adicionales en la model card oficial (responsabilidad sobre los resultados; Google no reclama derechos sobre las salidas)."
+auth = "public"
+auth_note = "Repositorio público; no requiere token ni aceptación de un contrato para descargar."
+license_requires_acceptance = false
+
+# ---------------------------------------------------------------------------
+# Recursos (archivos)
+#
+# role:
+#   required  — necesario para la inferencia offline de MRT3 en Pulso.
+#   auxiliary — publicado por Google; no lo usa el backend JAX de Pulso
+#               (el decoder y el cuantizador SpectroStream ya van incluidos en
+#               el checkpoint principal). Se registra por completitud y para
+#               permitir otros backends.
+# ---------------------------------------------------------------------------
+
+[[resources]]
+id = "mrt3_base.checkpoint"
+model = "mrt3_base"
+description = "Checkpoint principal: Depthformer (encoder–decoder LLM) + decoder y cuantizador SpectroStream + encoder SpectroStream."
+path = "checkpoints/mrt3_base.safetensors"
+filename = "mrt3_base.safetensors"
+size_bytes = 9473004112
+sha256 = "7cf961f6b16a21e51ed10832051a9a7f7147e0d869d54d16d040edb411ab1b96"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "safetensors"
+role = "required"
+depends_on = []
+
+[[resources]]
+id = "mrt3_base.encoder"
+model = "mrt3_base"
+description = "Encoder SpectroStream de entrada (audio → tokens). Cargado por Pulso como encoder de entrada; también está incluido en el checkpoint (params.soundstream.encoder)."
+path = "resources/spectrostream/encoder.safetensors"
+filename = "encoder.safetensors"
+size_bytes = 37013392
+sha256 = "f20c197ddcbb9cd43e1a97f9bee0d07d211f79966cd3862d9830a32885090f72"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "safetensors"
+role = "required"
+depends_on = ["mrt3_base.checkpoint"]
+
+[[resources]]
+id = "mrt3_base.decoder"
+model = "mrt3_base"
+description = "Decoder SpectroStream independiente (tokens → audio). En el backend JAX los pesos del decoder vienen incluidos en el checkpoint principal; este archivo es el recurso oficial independiente."
+path = "resources/spectrostream/decoder.safetensors"
+filename = "decoder.safetensors"
+size_bytes = 209853216
+sha256 = "0ac6f100a24945fb434783fde6acd7902ceaa8bca492ca317edfc75dd51c42dd"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "safetensors"
+role = "auxiliary"
+depends_on = []
+
+[[resources]]
+id = "mrt3_base.quantizer"
+model = "mrt3_base"
+description = "Cuantizador SpectroStream independiente (RVQ). En el backend JAX los pesos del cuantizador vienen incluidos en el checkpoint principal."
+path = "resources/spectrostream/quantizer.safetensors"
+filename = "quantizer.safetensors"
+size_bytes = 67108984
+sha256 = "0ba89dcb85344bb14f4f34b8f597c0d6adaa560002d4fd88879a2944c98a20f0"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "safetensors"
+role = "auxiliary"
+depends_on = []
+
+[[resources]]
+id = "mrt3_base.musiccoca_spm"
+model = "mrt3_base"
+description = "Vocabulario SentencePiece de MusicCoCa (tokenizador de texto)."
+path = "resources/musiccoca/spm.model"
+filename = "spm.model"
+size_bytes = 517448
+sha256 = "ff325a99b61ba5726cf6437cde6eefbb633dbaa363a684f7a97ed99b55202cca"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "sentencepiece"
+role = "required"
+depends_on = []
+
+[[resources]]
+id = "mrt3_base.musiccoca_text_encoder"
+model = "mrt3_base"
+description = "Codificador de texto de MusicCoCa (texto → embedding 768)."
+path = "resources/musiccoca/text_encoder.tflite"
+filename = "text_encoder.tflite"
+size_bytes = 418674324
+sha256 = "e1222e3418cbe8cc2623939571bae8e9ab6f0d511404b0d83da69f4e6e11b272"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "tflite"
+role = "required"
+depends_on = ["mrt3_base.musiccoca_spm"]
+
+[[resources]]
+id = "mrt3_base.musiccoca_mapper"
+model = "mrt3_base"
+description = "Mapper de MusicCoCa (embedding de texto → espacio de audio). Usado por Pulso al embeder prompts de texto (use_mapper=true)."
+path = "resources/musiccoca/mapper.tflite"
+filename = "mapper.tflite"
+size_bytes = 86166664
+sha256 = "2f9743cc8f121a588b69c7f4d79a2a4111ce81864cbde8830054cd5e97f3d717"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "tflite"
+role = "required"
+depends_on = ["mrt3_base.musiccoca_text_encoder"]
+
+[[resources]]
+id = "mrt3_base.musiccoca_quantizer"
+model = "mrt3_base"
+description = "Cuantizador vectorial de MusicCoCa (embedding → tokens RVQ de estilo)."
+path = "resources/musiccoca/pretrained_vector_quantizer.tflite"
+filename = "pretrained_vector_quantizer.tflite"
+size_bytes = 72422108
+sha256 = "7a8a19e2119ad405818eae84a331a970f1a582b3389d4bfd27814f75b455a444"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "tflite"
+role = "required"
+depends_on = []
+
+[[resources]]
+id = "mrt3_base.musiccoca_audio_preprocessor"
+model = "mrt3_base"
+description = "Preprocesador de audio de MusicCoCa (audio crudo → características). Necesario para prompts de estilo por audio."
+path = "resources/musiccoca/audio_preprocessor.tflite"
+filename = "audio_preprocessor.tflite"
+size_bytes = 8729640
+sha256 = "656ca4c358451c2b85932e66efcfd2ba62492f4435953d775bfc1d3c08329a30"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "tflite"
+role = "required"
+depends_on = []
+
+[[resources]]
+id = "mrt3_base.musiccoca_music_encoder"
+model = "mrt3_base"
+description = "Codificador de audio de MusicCoCa (características → embedding 768). Necesario para prompts de estilo por audio."
+path = "resources/musiccoca/music_encoder.tflite"
+filename = "music_encoder.tflite"
+size_bytes = 370935584
+sha256 = "0d4501af799834e383d904c34ee826c61eb53c69682bf15a981a46c1bb32793a"
+hash_source = "https://huggingface.co/api/models/google/magenta-realtime-3/tree/mrt3-3.0.0 (Git LFS oid = SHA-256 del contenido; verificado contra descarga local)"
+format = "tflite"
+role = "required"
+depends_on = ["mrt3_base.musiccoca_audio_preprocessor"]

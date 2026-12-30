@@ -1,0 +1,26 @@
+{
+  "comment": "Presets musicales para MRT3 (mrt3_base). 'prompt' alimenta MusicCoCa (estilo); 'role' es el rol objetivo del modelo (ROLE_NAMES). 'cfg' opcional sobreescribe las escalas de guía.",
+  "defaults": {
+    "temperature": 1.0,
+    "top_k": 30,
+    "cfg": { "musiccoca": 1.4, "audio": 0.6, "role": 3.6 }
+  },
+  "presets": {
+    "blues":          { "prompt": "blues guitar", "role": "bass+drums" },
+    "jazz":           { "prompt": "jazz piano trio", "role": "drums" },
+    "rock":           { "prompt": "rock", "role": "drums" },
+    "funk":           { "prompt": "funk", "role": "bass" },
+    "reggae":         { "prompt": "reggae", "role": "bass+drums" },
+    "bossa_nova":     { "prompt": "bossa nova", "role": "drums" },
+    "folklore":       { "prompt": "argentine folk guitar", "role": "other" },
+    "chacarera":      { "prompt": "chacarera folk guitar", "role": "drums" },
+    "zamba":          { "prompt": "zamba argentina folk", "role": "other" },
+    "tango":          { "prompt": "tango bandoneon", "role": "bass" },
+    "ambient":        { "prompt": "ambient", "role": "other" },
+    "bass_drums":     { "prompt": "bass and drums", "role": "bass+drums" },
+    "piano":          { "prompt": "piano", "role": "other" },
+    "acoustic_perc":  { "prompt": "acoustic percussion", "role": "drums" },
+    "jazz_double_bass": { "prompt": "jazz double bass", "role": "bass" },
+    "power_trio":     { "prompt": "rock power trio", "role": "bass+drums" }
+  }
+}

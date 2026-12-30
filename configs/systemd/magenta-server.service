@@ -1,0 +1,44 @@
+# Servicio systemd de usuario para el servidor de Magenta RealTime 3.
+# Plantilla: NO instalar/activar sin autorización.
+#
+# Usa el lanzador administrado `%h/.local/bin/magenta-server`, que resuelve la
+# ranura activa (código + entorno) de la instalación administrada en XDG. De ese
+# modo el servicio sigue funcionando aunque se mueva o elimine el directorio
+# desde el cual se ejecutó install.sh, y tras una actualización o un rollback
+# (el lanzador sigue el enlace `current`).
+#
+# Instalación manual y opcional (no se habilita automáticamente):
+#   mkdir -p ~/.config/systemd/user
+#   cp configs/systemd/magenta-server.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now magenta-server.service   # opcional (arranque automático)
+#   systemctl --user start magenta-server.service          # arranque manual
+#   systemctl --user stop magenta-server.service
+#
+# Variables personalizadas (opcional):
+#   Environment=MAGENTA_INSTALL_ROOT=/otro/disco/magenta-linux/install
+#   Environment=MAGENTA_RECORDINGS_DIR=/otro/disco/magenta-linux/recordings
+#   Environment=MAGENTA_MODELS_DIR=/otro/disco/magenta-linux/models
+#   Environment=MAGENTA_PROTECTED_NETS=100.64.0.0/10
+#
+# Gestión de GPU compartida (opcional): descomentá y ajustá las líneas al gestor
+# propio. Sin ellas el servidor arranca directamente, sin depender de
+# herramientas privadas.
+[Unit]
+Description=Magenta RealTime 3 (servidor de acompañamiento)
+After=network-online.target
+
+[Service]
+Type=simple
+# Opcional — liberar VRAM antes de arrancar (ajustar al gestor propio):
+# ExecStartPre=/ruta/a/tu-script-de-gpu liberar
+# Por defecto escucha solo en local (127.0.0.1). Para uso distribuido (LAN o
+# Tailscale), cambiar a --host 0.0.0.0 o a la IP privada correspondiente.
+ExecStart=%h/.local/bin/magenta-server --host 127.0.0.1 --port 7860
+# Opcional — restaurar la GPU compartida al terminar (ajustar al gestor propio):
+# ExecStopPost=/ruta/a/tu-script-de-gpu restaurar
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

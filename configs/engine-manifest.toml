@@ -1,0 +1,38 @@
+# Manifiesto del motor externo (fuente única de verdad).
+#
+# Define la revisión exacta del motor generativo magenta-realtime que utiliza
+# Pulso, y los parches locales que se le aplican. Los instaladores deben
+# leer SOLO este archivo (y `scripts/prepare-engine.sh`) para obtener el motor:
+# nunca deben clonar `main`/`master`/`latest` ni asumir una rama móvil.
+#
+# El hash de cada parche se verifica antes de aplicarlo. El orden de aplicación
+# es determinista (el orden de `patches.order`).
+
+[engine]
+name = "magenta-rt"
+repository = "https://github.com/magenta/magenta-realtime.git"
+# Revisión inmutable fijada (tip de main el 9-dic-2026, verificada con
+# `git ls-remote`): NO usar una rama.
+revision = "2adbefaa4d312f8f795deb201d239560e58370eb"
+# Versión declarada por el propio paquete (magenta_rt/__init__.py, __version__).
+declared_version = "3.0.0"
+
+[patches]
+# Orden determinista de aplicación.
+order = [
+  "magenta-realtime-stft.patch",
+  "magenta-realtime-seed.patch",
+]
+
+[patches.integrity]
+# sha256 de cada archivo de parche (verificado en scripts/prepare-engine.sh).
+"magenta-realtime-stft.patch" = "80dbe63f2a80f5aac505c0846a82e4b363e9303e959b4717d6158a9c33d096c6"
+"magenta-realtime-seed.patch" = "69df4427162f307a44d47c9bd58f1d55a5697231101f87746127abaa0ff335fc"
+
+[patches.expected_files]
+# sha256 del CONTENIDO resultante de los archivos parcheados (verificación).
+# Estos hashes fijan el resultado esperado de aplicar los parches en el orden
+# declarado sobre la revisión fijada; permiten detectar ediciones manuales dentro
+# de un archivo parcheado, parches ausentes/incorrectos u orden equivocado.
+"magenta_rt/jax/spectrostream.py" = "df052d7b7a2b8039896ce3af73400faba094de4c8504c58860f4a703448bd26c"
+"magenta_rt/jax/system.py" = "eae97fbc37517991d8bbe142eec84ff9cbea83c3a4e069c04c062dd807ecdbd1"

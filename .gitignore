@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Caches (uv/pip)
+.cache/
+
+# Third-party vendored code (cloned by install-server.sh; Apache-2.0)
+vendor/
+
+# Model weights (never commit)
+models/
+*.safetensors
+*.tflite
+*.mlxfn
+*.gguf
+*.bin
+*.onnx
+*.engine
+*.plan
+*.npy
+*.npz
+
+# Recordings & outputs (never commit)
+recordings/
+outputs/
+*.wav
+*.flac
+*.mp3
+
+# Secrets & local config
+.env
+*.env
+secrets/
+.auth_token
+*.pem
+*.key
+configs/api_keys.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# JAX / CUDA
+jax-cache/
+__jax_cache__/
+.test-venvs/
+.magenta/
